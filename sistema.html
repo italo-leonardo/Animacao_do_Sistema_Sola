@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Solar</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a0f 100%);
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            display: block;
+            background: #000;
+        }
+        .controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 10;
+        }
+        .controls h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+        }
+        .controls label {
+            display: block;
+            margin: 8px 0;
+            font-size: 14px;
+        }
+        .controls input[type="range"] {
+            width: 150px;
+        }
+        .info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="solarSystem"></canvas>
+    
+    <div class="controls">
+        <h3>⚙️ Controles</h3>
+        <label>
+            Velocidade: <input type="range" id="speed" min="0.1" max="3" step="0.1" value="1">
+        </label>
+        <label>
+            <input type="checkbox" id="showOrbits" checked> Mostrar Órbitas
+        </label>
+        <label>
+            <input type="checkbox" id="showNames" checked> Mostrar Nomes
+        </label>
+    </div>
+
+    <div class="info">
+        🌍 Sistema Solar - Transformações: Translação (órbitas) | Rotação (planetas) | Escala (tamanhos)
+    </div>
+
+    <script>
+        const canvas = document.getElementById('solarSystem');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+
+        // Controles
+        let speed = 1;
+        let showOrbits = true;
+        let showNames = true;
+
+        document.getElementById('speed').addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+        });
+        document.getElementById('showOrbits').addEventListener('change', (e) => {
+            showOrbits = e.target.checked;
+        });
+        document.getElementById('showNames').addEventListener('change', (e) => {
+            showNames = e.target.checked;
+        });
+
+        // Definição dos planetas (escala ajustada para visualização)
+        const planets = [
+            { name: 'Mercúrio', radius: 4, distance: 60, speed: 0.04, angle: 0, color: '#8c7853' },
+            { name: 'Vênus', radius: 9, distance: 90, speed: 0.015, angle: 0, color: '#ffc649' },
+            { name: 'Terra', radius: 10, distance: 130, speed: 0.01, angle: 0, color: '#4a90e2' },
+            { name: 'Marte', radius: 6, distance: 170, speed: 0.008, angle: 0, color: '#e27b58' },
+            { name: 'Júpiter', radius: 25, distance: 250, speed: 0.002, angle: 0, color: '#c88b3a' },
+            { name: 'Saturno', radius: 22, distance: 320, speed: 0.0009, angle: 0, color: '#fad5a5' },
+            { name: 'Urano', radius: 15, distance: 380, speed: 0.0004, angle: 0, color: '#4fd0e8' },
+            { name: 'Netuno', radius: 14, distance: 430, speed: 0.0001, angle: 0, color: '#4166f5' }
+        ];
+
+        const sun = {
+            radius: 30,
+            color: '#FDB813',
+            glowColor: '#ff9500'
+        };
+
+        // Função para desenhar estrelas no fundo
+        const stars = [];
+        for (let i = 0; i < 200; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 1.5
+            });
+        }
+
+        function drawStars() {
+            ctx.fillStyle = 'white';
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // Função para desenhar o Sol (com escala e brilho)
+        function drawSun() {
+            // Brilho externo
+            const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, sun.radius * 1.5);
+            gradient.addColorStop(0, sun.color);
+            gradient.addColorStop(0.5, sun.glowColor);
+            gradient.addColorStop(1, 'rgba(255, 149, 0, 0)');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, sun.radius * 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sol principal
+            ctx.fillStyle = sun.color;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, sun.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Função para desenhar órbitas
+        function drawOrbit(distance) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, distance, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        // Função para desenhar planeta (translação e rotação aplicadas)
+        function drawPlanet(planet) {
+            // Translação: calcular posição na órbita
+            const x = centerX + Math.cos(planet.angle) * planet.distance;
+            const y = centerY + Math.sin(planet.angle) * planet.distance;
+
+            // Desenhar planeta com escala
+            ctx.fillStyle = planet.color;
+            ctx.beginPath();
+            ctx.arc(x, y, planet.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Brilho sutil
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Nome do planeta
+            if (showNames) {
+                ctx.fillStyle = 'white';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(planet.name, x, y + planet.radius + 15);
+            }
+
+            // Anéis de Saturno
+            if (planet.name === 'Saturno') {
+                ctx.strokeStyle = 'rgba(250, 213, 165, 0.6)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(x, y, planet.radius * 1.8, planet.radius * 0.4, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // Função de animação principal
+        function animate() {
+            // Limpar canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Desenhar estrelas
+            drawStars();
+
+            // Desenhar órbitas
+            if (showOrbits) {
+                planets.forEach(planet => drawOrbit(planet.distance));
+            }
+
+            // Desenhar Sol
+            drawSun();
+
+            // Atualizar e desenhar planetas
+            planets.forEach(planet => {
+                // Rotação: incrementar ângulo (movimento orbital)
+                planet.angle += planet.speed * speed;
+                drawPlanet(planet);
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        // Redimensionar canvas
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Iniciar animação
+        animate();
+    </script>
+</body>
+</html>
